@@ -1,457 +1,55 @@
 ---
 title: "Lesson 5: Stripe Payments"
-description: "Add subscription billing and start making money"
+description: "Accept payments and create subscription plans (Coming Soon)"
 ---
 
-Learn how to integrate Stripe payments, create subscription plans, and handle webhooks.
-
-## What You'll Learn
-
-In this lesson (Days 11-14), you'll learn:
-
-- Setting up Stripe for subscriptions
-- Creating Stripe Checkout sessions
-- Handling Stripe webhooks
-- Storing subscription status in MongoDB
-- Building a customer portal
-- Testing with Stripe test mode
-
-## File Structure
-
-```
-05-stripe-payments/
-├── app/
-│   ├── api/
-│   │   ├── auth/                     ← NextAuth (from lesson 4)
-│   │   └── stripe/
-│   │       ├── create-checkout/
-│   │       │   └── route.js          ← Create checkout session
-│   │       ├── portal/
-│   │       │   └── route.js          ← Customer portal
-│   │       └── webhooks/
-│   │           └── route.js          ← Handle Stripe events
-│   ├── components/
-│   │   ├── CheckoutButton.js         ← Client component for checkout
-│   │   ├── PricingCard.js            ← Pricing card with checkout
-│   │   └── ...
-│   ├── pricing/
-│   │   └── page.js                   ← Pricing page with Stripe
-│   ├── success/
-│   │   └── page.js                   ← Post-checkout success page
-│   └── dashboard/
-│       └── page.js                   ← Show subscription status
-├── lib/
-│   ├── mongodb.js
-│   └── stripe.js                     ← Stripe client
-├── models/
-│   └── User.js                       ← Add subscription fields
-└── .env.local.example
-```
-
-## Setting Up
-
-<Steps>
-  <Step title="Create Stripe account">
-    1. Go to [stripe.com](https://stripe.com)
-    2. Sign up for a free account
-    3. You'll start in **Test Mode** (perfect for development)
-  </Step>
-  
-  <Step title="Get API keys">
-    1. Go to Developers → API keys
-    2. Copy your **Publishable key** and **Secret key**
-    3. These are test keys - safe to use in development
-  </Step>
-  
-  <Step title="Install dependencies">
-    <CodeGroup>
-    ```bash npm
-    cd 05-stripe-payments
-    npm install
-    ```
-    
-    ```bash yarn
-    cd 05-stripe-payments
-    yarn install
-    ```
-    
-    ```bash pnpm
-    cd 05-stripe-payments
-    pnpm install
-    ```
-    </CodeGroup>
-  </Step>
-  
-  <Step title="Configure environment variables">
-    Add to your `.env.local`:
-    
-    ```bash .env.local
-    # MongoDB & NextAuth (from lesson 4)
-    MONGODB_URI=mongodb+srv://...
-    NEXTAUTH_SECRET=...
-    NEXTAUTH_URL=http://localhost:3000
-    
-    # Stripe
-    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
-    STRIPE_SECRET_KEY=sk_test_...
-    STRIPE_WEBHOOK_SECRET=whsec_...
-    ```
-  </Step>
-  
-  <Step title="Start the dev server">
-    <CodeGroup>
-    ```bash npm
-    npm run dev
-    ```
-    
-    ```bash yarn
-    yarn dev
-    ```
-    
-    ```bash pnpm
-    pnpm dev
-    ```
-    </CodeGroup>
-  </Step>
-</Steps>
-
 <Warning>
-**NEXT_PUBLIC_** prefix makes the variable accessible in the browser. Only use this for the publishable key, never the secret key!
+This lesson is currently under development. The source code files are not yet available in the repository.
 </Warning>
 
-## Stripe Client Setup
+## What This Lesson Will Cover
 
-Create a reusable Stripe client:
+When completed, this lesson will teach you how to:
 
-```javascript lib/stripe.js
-import Stripe from 'stripe'
+- Integrate Stripe for payment processing
+- Create checkout sessions
+- Handle subscription plans
+- Process webhooks for payment events
+- Manage customer billing portals
+- Test payments in development mode
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: '2023-10-16',
-})
+## Current Status
 
-export default stripe
-```
-
-## Creating Stripe Products
-
-<Steps>
-  <Step title="Create products in Stripe Dashboard">
-    1. Go to Products in your Stripe Dashboard
-    2. Click "Add product"
-    3. Create two products:
-       - **Pro Plan** - $29/month
-       - **Enterprise Plan** - $99/month
-  </Step>
-  
-  <Step title="Copy Price IDs">
-    After creating each product, copy the **Price ID** (starts with `price_...`)
-    
-    You'll use these in your pricing cards
-  </Step>
-</Steps>
-
-## Checkout Button Component
-
-Create a client component for checkout:
-
-```javascript app/components/CheckoutButton.js
-'use client'
-
-import { useState } from 'react'
-import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
-
-export default function CheckoutButton({ priceId, planName }) {
-  const { data: session } = useSession()
-  const router = useRouter()
-  const [loading, setLoading] = useState(false)
-  
-  const handleCheckout = async () => {
-    if (!session) {
-      router.push('/login')
-      return
-    }
-    
-    setLoading(true)
-    
-    try {
-      const res = await fetch('/api/stripe/create-checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceId }),
-      })
-      
-      const { url } = await res.json()
-      window.location.href = url
-    } catch (error) {
-      console.error('Error:', error)
-      setLoading(false)
-    }
-  }
-  
-  return (
-    <button
-      onClick={handleCheckout}
-      disabled={loading}
-      className="btn btn-primary w-full"
-    >
-      {loading ? 'Loading...' : `Subscribe to ${planName}`}
-    </button>
-  )
-}
-```
-
-## Create Checkout API
-
-Handle checkout session creation:
-
-```javascript app/api/stripe/create-checkout/route.js
-import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import stripe from '@/lib/stripe'
-
-export async function POST(request) {
-  try {
-    const session = await getServerSession()
-    
-    if (!session) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-    
-    const { priceId } = await request.json()
-    
-    // Create Stripe checkout session
-    const checkoutSession = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      payment_method_types: ['card'],
-      customer_email: session.user.email,
-      line_items: [
-        {
-          price: priceId,
-          quantity: 1,
-        },
-      ],
-      success_url: `${process.env.NEXTAUTH_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXTAUTH_URL}/pricing`,
-      metadata: {
-        userId: session.user.id,
-      },
-    })
-    
-    return NextResponse.json({ url: checkoutSession.url })
-  } catch (error) {
-    console.error('Checkout error:', error)
-    return NextResponse.json(
-      { error: 'Something went wrong' },
-      { status: 500 }
-    )
-  }
-}
-```
+The file structure for this lesson exists in the repository at `05-stripe-payments/`, but the implementation files are currently empty placeholders.
 
 <Note>
-The `success_url` includes `{CHECKOUT_SESSION_ID}` - Stripe will replace this with the actual session ID.
+This playground is part of the [Zero to SaaS](https://zero-to-saas.collabtower.com/) course. The complete lesson content will be added as the course progresses.
 </Note>
 
-## Stripe Webhooks
+## What You Can Do Now
 
-Webhooks notify your app when subscriptions change:
-
-```javascript app/api/stripe/webhooks/route.js
-import { NextResponse } from 'next/server'
-import stripe from '@/lib/stripe'
-import dbConnect from '@/lib/mongodb'
-import User from '@/models/User'
-
-export async function POST(request) {
-  const body = await request.text()
-  const sig = request.headers.get('stripe-signature')
+<CardGroup cols={2}>
+  <Card title="Complete Previous Lessons" icon="check" href="/lessons/03-tailwind-components">
+    Make sure you've finished lessons 1-3 first
+  </Card>
   
-  let event
-  
-  try {
-    event = stripe.webhooks.constructEvent(
-      body,
-      sig,
-      process.env.STRIPE_WEBHOOK_SECRET
-    )
-  } catch (err) {
-    return NextResponse.json(
-      { error: `Webhook Error: ${err.message}` },
-      { status: 400 }
-    )
-  }
-  
-  await dbConnect()
-  
-  switch (event.type) {
-    case 'checkout.session.completed':
-      const session = event.data.object
-      
-      // Update user with subscription
-      await User.findByIdAndUpdate(session.metadata.userId, {
-        stripeCustomerId: session.customer,
-        subscriptionId: session.subscription,
-        subscriptionStatus: 'active',
-      })
-      break
-      
-    case 'customer.subscription.updated':
-    case 'customer.subscription.deleted':
-      const subscription = event.data.object
-      
-      await User.findOneAndUpdate(
-        { stripeCustomerId: subscription.customer },
-        { subscriptionStatus: subscription.status }
-      )
-      break
-  }
-  
-  return NextResponse.json({ received: true })
-}
-```
+  <Card title="Join the Course" icon="graduation-cap" href="https://zero-to-saas.collabtower.com">
+    Get access to the full course content
+  </Card>
+</CardGroup>
 
-<Warning>
-Webhooks require the raw request body. Make sure you don't parse it as JSON before passing to `stripe.webhooks.constructEvent()`.
-</Warning>
+## Learning Resources
 
-## Update User Model
+While this lesson is being developed, you can explore these topics independently:
 
-Add subscription fields to your User model:
-
-```javascript models/User.js
-import mongoose from 'mongoose'
-
-const UserSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
-  
-  // Stripe fields
-  stripeCustomerId: { type: String },
-  subscriptionId: { type: String },
-  subscriptionStatus: { 
-    type: String,
-    enum: ['active', 'canceled', 'past_due', 'trialing'],
-  },
-  
-  createdAt: { type: Date, default: Date.now },
-})
-
-export default mongoose.models.User || mongoose.model('User', UserSchema)
-```
-
-## Testing Webhooks Locally
-
-Use Stripe CLI to test webhooks:
-
-<Steps>
-  <Step title="Install Stripe CLI">
-    Download from [stripe.com/docs/stripe-cli](https://stripe.com/docs/stripe-cli)
-  </Step>
-  
-  <Step title="Login to Stripe">
-    ```bash
-    stripe login
-    ```
-  </Step>
-  
-  <Step title="Forward webhooks to localhost">
-    ```bash
-    stripe listen --forward-to localhost:3000/api/stripe/webhooks
-    ```
-    
-    This will print a webhook secret starting with `whsec_...`
-  </Step>
-  
-  <Step title="Update .env.local">
-    Copy the webhook secret to `STRIPE_WEBHOOK_SECRET` in `.env.local`
-  </Step>
-</Steps>
-
-## Pricing Card with Checkout
-
-```javascript app/components/PricingCard.js
-import CheckoutButton from './CheckoutButton'
-
-export default function PricingCard({ title, price, priceId, features, popular }) {
-  return (
-    <div className={`card bg-base-100 shadow-xl ${
-      popular ? 'border-2 border-primary' : ''
-    }`}>
-      {popular && (
-        <div className="badge badge-primary">POPULAR</div>
-      )}
-      <div className="card-body">
-        <h3 className="card-title text-2xl">{title}</h3>
-        <div className="text-4xl font-bold my-4">
-          ${price}<span className="text-lg font-normal">/mo</span>
-        </div>
-        <ul className="space-y-2 mb-6">
-          {features.map((feature, i) => (
-            <li key={i}>✓ {feature}</li>
-          ))}
-        </ul>
-        <CheckoutButton priceId={priceId} planName={title} />
-      </div>
-    </div>
-  )
-}
-```
-
-## Test Card Numbers
-
-Stripe provides test cards:
-
-| Card Number | Description |
-|-------------|-------------|
-| `4242 4242 4242 4242` | Success |
-| `4000 0000 0000 9995` | Declined |
-| `4000 0025 0000 3155` | Requires authentication |
-
-Use any future expiry date and any CVC.
-
-<Tip>
-Test mode subscriptions won't charge real money. Perfect for development!
-</Tip>
-
-## Try This
-
-<Steps>
-  <Step title="Add free trial">
-    Add a 7-day free trial to your subscription plans
-  </Step>
-  
-  <Step title="Create customer portal">
-    Let users manage their subscription (cancel, update card, etc.)
-  </Step>
-  
-  <Step title="Add usage-based pricing">
-    Implement metered billing (charge per API call, etc.)
-  </Step>
-  
-  <Step title="Add discount codes">
-    Create Stripe coupons and apply them at checkout
-  </Step>
-</Steps>
-
-## Common Issues
-
-<Accordion title="Webhook not firing?">
-Make sure:
-- Stripe CLI is running (`stripe listen`)
-- Webhook secret matches `.env.local`
-- You're using the raw request body (not parsed JSON)
+<Accordion title="Stripe Documentation">
+  Visit [stripe.com/docs](https://stripe.com/docs) to learn about payment processing and the Stripe API.
 </Accordion>
 
-<Accordion title="Checkout redirects but no session?">
-Check that your `success_url` and `cancel_url` include `http://` or `https://`. Relative URLs won't work.
+<Accordion title="Stripe Checkout">
+  Learn about Stripe's hosted checkout pages at [stripe.com/docs/payments/checkout](https://stripe.com/docs/payments/checkout)
 </Accordion>
 
-## Next Steps
-
-Move to **Lesson 6: Deployment** to deploy your SaaS to production with Vercel!
+<Accordion title="Webhooks">
+  Understanding webhooks is essential for handling payment events. Learn more at [stripe.com/docs/webhooks](https://stripe.com/docs/webhooks)
+</Accordion>
