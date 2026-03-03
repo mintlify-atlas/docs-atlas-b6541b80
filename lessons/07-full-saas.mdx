@@ -1,0 +1,656 @@
+---
+title: "Lesson 7: Full SaaS Application"
+description: "Build a complete SaaS with advanced features"
+---
+
+Put it all together! Build a full-featured SaaS application with project management, API endpoints, and advanced UI.
+
+## What You'll Learn
+
+In this final lesson (Days 18-21), you'll learn:
+
+- Building CRUD operations (Create, Read, Update, Delete)
+- Creating API routes for data management
+- Advanced UI components
+- Client-side data fetching
+- Real-time features
+- User role management
+- Feature gating based on subscription
+
+## File Structure
+
+```
+07-full-saas/
+├── app/
+│   ├── api/
+│   │   ├── auth/                    ← Authentication
+│   │   ├── stripe/                  ← Payments
+│   │   └── projects/                ← Project CRUD
+│   │       ├── route.js             ← GET all, POST create
+│   │       └── [id]/
+│   │           └── route.js         ← GET, PATCH, DELETE by ID
+│   ├── components/
+│   │   ├── Navbar.js
+│   │   ├── ProjectCard.js           ← Display project
+│   │   ├── FeatureCard.js
+│   │   ├── Hero.js
+│   │   └── ...
+│   ├── dashboard/
+│   │   └── page.js                  ← Projects dashboard
+│   ├── about/
+│   │   └── page.js
+│   ├── pricing/
+│   │   └── page.js
+│   └── layout.js
+├── lib/
+│   ├── mongodb.js
+│   └── stripe.js
+├── models/
+│   ├── User.js
+│   └── Project.js                   ← Project model
+└── package.json
+```
+
+## What We're Building
+
+A complete SaaS that lets users:
+- Create and manage projects
+- View project analytics
+- Upgrade plans for more projects
+- Delete/edit projects
+
+Think of it as a simplified version of tools like Notion, Trello, or Airtable.
+
+## Setting Up
+
+<CodeGroup>
+```bash npm
+cd 07-full-saas
+npm install
+npm run dev
+```
+
+```bash yarn
+cd 07-full-saas
+yarn install
+yarn dev
+```
+
+```bash pnpm
+cd 07-full-saas
+pnpm install
+pnpm dev
+```
+</CodeGroup>
+
+## Project Model
+
+Create a MongoDB model for projects:
+
+```javascript models/Project.js
+import mongoose from 'mongoose'
+
+const ProjectSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+  },
+  description: {
+    type: String,
+  },
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  status: {
+    type: String,
+    enum: ['active', 'archived', 'completed'],
+    default: 'active',
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now,
+  },
+})
+
+// Update the updatedAt field on save
+ProjectSchema.pre('save', function(next) {
+  this.updatedAt = Date.now()
+  next()
+})
+
+export default mongoose.models.Project || mongoose.model('Project', ProjectSchema)
+```
+
+## CRUD API Routes
+
+### Get All & Create
+
+```javascript app/api/projects/route.js
+import { NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import dbConnect from '@/lib/mongodb'
+import Project from '@/models/Project'
+import User from '@/models/User'
+
+// GET all projects for current user
+export async function GET() {
+  try {
+    const session = await getServerSession()
+    
+    if (!session) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      )
+    }
+    
+    await dbConnect()
+    
+    const projects = await Project.find({ userId: session.user.id })
+      .sort({ createdAt: -1 })
+    
+    return NextResponse.json({ projects })
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to fetch projects' },
+      { status: 500 }
+    )
+  }
+}
+
+// POST create new project
+export async function POST(request) {
+  try {
+    const session = await getServerSession()
+    
+    if (!session) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      )
+    }
+    
+    await dbConnect()
+    
+    // Check project limit based on subscription
+    const user = await User.findById(session.user.id)
+    const projectCount = await Project.countDocuments({ userId: session.user.id })
+    
+    const limits = {
+      free: 5,
+      active: Infinity,
+    }
+    
+    const limit = limits[user.subscriptionStatus] || limits.free
+    
+    if (projectCount >= limit) {
+      return NextResponse.json(
+        { error: `Upgrade to create more than ${limit} projects` },
+        { status: 403 }
+      )
+    }
+    
+    const { name, description } = await request.json()
+    
+    const project = await Project.create({
+      name,
+      description,
+      userId: session.user.id,
+    })
+    
+    return NextResponse.json({ project }, { status: 201 })
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to create project' },
+      { status: 500 }
+    )
+  }
+}
+```
+
+<Note>
+Notice the **feature gating** based on subscription status? Free users are limited to 5 projects!
+</Note>
+
+### Get, Update, Delete by ID
+
+```javascript app/api/projects/[id]/route.js
+import { NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import dbConnect from '@/lib/mongodb'
+import Project from '@/models/Project'
+
+// GET project by ID
+export async function GET(request, { params }) {
+  try {
+    const session = await getServerSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    
+    await dbConnect()
+    
+    const project = await Project.findOne({
+      _id: params.id,
+      userId: session.user.id,
+    })
+    
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+    
+    return NextResponse.json({ project })
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to fetch project' },
+      { status: 500 }
+    )
+  }
+}
+
+// PATCH update project
+export async function PATCH(request, { params }) {
+  try {
+    const session = await getServerSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    
+    await dbConnect()
+    
+    const updates = await request.json()
+    
+    const project = await Project.findOneAndUpdate(
+      { _id: params.id, userId: session.user.id },
+      updates,
+      { new: true }
+    )
+    
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+    
+    return NextResponse.json({ project })
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to update project' },
+      { status: 500 }
+    )
+  }
+}
+
+// DELETE project
+export async function DELETE(request, { params }) {
+  try {
+    const session = await getServerSession()
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    
+    await dbConnect()
+    
+    const project = await Project.findOneAndDelete({
+      _id: params.id,
+      userId: session.user.id,
+    })
+    
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+    
+    return NextResponse.json({ message: 'Project deleted' })
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to delete project' },
+      { status: 500 }
+    )
+  }
+}
+```
+
+<Warning>
+**Always verify ownership!** The queries include `userId: session.user.id` to prevent users from accessing each other's projects.
+</Warning>
+
+## Dashboard with Projects
+
+```javascript app/dashboard/page.js
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useSession } from 'next-auth/react'
+import { redirect } from 'next/navigation'
+import Navbar from '../components/Navbar'
+import ProjectCard from '../components/ProjectCard'
+
+export default function DashboardPage() {
+  const { data: session, status } = useSession()
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [newProject, setNewProject] = useState({ name: '', description: '' })
+  
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      redirect('/login')
+    }
+    
+    if (status === 'authenticated') {
+      fetchProjects()
+    }
+  }, [status])
+  
+  const fetchProjects = async () => {
+    try {
+      const res = await fetch('/api/projects')
+      const data = await res.json()
+      setProjects(data.projects || [])
+    } catch (error) {
+      console.error('Error fetching projects:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+  
+  const createProject = async (e) => {
+    e.preventDefault()
+    
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newProject),
+      })
+      
+      if (res.ok) {
+        setNewProject({ name: '', description: '' })
+        fetchProjects()
+      } else {
+        const data = await res.json()
+        alert(data.error)
+      }
+    } catch (error) {
+      console.error('Error creating project:', error)
+    }
+  }
+  
+  const deleteProject = async (id) => {
+    if (!confirm('Delete this project?')) return
+    
+    try {
+      await fetch(`/api/projects/${id}`, { method: 'DELETE' })
+      fetchProjects()
+    } catch (error) {
+      console.error('Error deleting project:', error)
+    }
+  }
+  
+  if (loading) return <div>Loading...</div>
+  
+  return (
+    <div>
+      <Navbar />
+      <div className="container mx-auto p-8">
+        <h1 className="text-3xl font-bold mb-8">Dashboard</h1>
+        
+        {/* Create Project Form */}
+        <div className="card bg-base-100 shadow-xl mb-8">
+          <div className="card-body">
+            <h2 className="card-title">Create New Project</h2>
+            <form onSubmit={createProject}>
+              <input
+                type="text"
+                placeholder="Project name"
+                className="input input-bordered w-full mb-4"
+                value={newProject.name}
+                onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
+                required
+              />
+              <textarea
+                placeholder="Description (optional)"
+                className="textarea textarea-bordered w-full mb-4"
+                value={newProject.description}
+                onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
+              />
+              <button type="submit" className="btn btn-primary">
+                Create Project
+              </button>
+            </form>
+          </div>
+        </div>
+        
+        {/* Projects Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {projects.map((project) => (
+            <ProjectCard
+              key={project._id}
+              project={project}
+              onDelete={() => deleteProject(project._id)}
+            />
+          ))}
+        </div>
+        
+        {projects.length === 0 && (
+          <p className="text-center text-gray-500 mt-8">
+            No projects yet. Create your first one above!
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+```
+
+## Project Card Component
+
+```javascript app/components/ProjectCard.js
+export default function ProjectCard({ project, onDelete }) {
+  return (
+    <div className="card bg-base-100 shadow-xl">
+      <div className="card-body">
+        <h3 className="card-title">{project.name}</h3>
+        <p className="text-gray-600">{project.description}</p>
+        
+        <div className="badge badge-secondary">{project.status}</div>
+        
+        <p className="text-xs text-gray-500 mt-2">
+          Created {new Date(project.createdAt).toLocaleDateString()}
+        </p>
+        
+        <div className="card-actions justify-end mt-4">
+          <button className="btn btn-sm btn-ghost">Edit</button>
+          <button
+            className="btn btn-sm btn-error"
+            onClick={onDelete}
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+```
+
+## Advanced Features
+
+<Accordion title="Real-time Updates">
+Use WebSockets or Server-Sent Events for real-time collaboration:
+
+```javascript
+import Pusher from 'pusher-js'
+
+const pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY, {
+  cluster: 'us2',
+})
+
+const channel = pusher.subscribe('projects')
+channel.bind('project-created', (data) => {
+  // Update UI with new project
+})
+```
+</Accordion>
+
+<Accordion title="Search & Filtering">
+Add search and filter functionality:
+
+```javascript
+const [search, setSearch] = useState('')
+const [filter, setFilter] = useState('all')
+
+const filteredProjects = projects.filter(p => {
+  const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase())
+  const matchesFilter = filter === 'all' || p.status === filter
+  return matchesSearch && matchesFilter
+})
+```
+</Accordion>
+
+<Accordion title="Pagination">
+Implement pagination for large datasets:
+
+```javascript
+const [page, setPage] = useState(1)
+const limit = 10
+
+const res = await fetch(`/api/projects?page=${page}&limit=${limit}`)
+```
+</Accordion>
+
+## Feature Gating by Plan
+
+Restrict features based on subscription:
+
+```javascript Feature Gate Example
+const canAccessFeature = (user, feature) => {
+  const features = {
+    free: ['basic'],
+    active: ['basic', 'advanced', 'analytics'],
+  }
+  
+  return features[user.subscriptionStatus]?.includes(feature)
+}
+
+if (!canAccessFeature(user, 'analytics')) {
+  return (
+    <div className="alert alert-warning">
+      Upgrade to Pro to access analytics
+    </div>
+  )
+}
+```
+
+## Try This
+
+<Steps>
+  <Step title="Add project sharing">
+    Let users share projects with other users (collaboration)
+  </Step>
+  
+  <Step title="Add task lists">
+    Add tasks within each project with checkboxes
+  </Step>
+  
+  <Step title="Add file uploads">
+    Use AWS S3 or Cloudinary for file attachments
+  </Step>
+  
+  <Step title="Add project templates">
+    Create pre-made project templates users can clone
+  </Step>
+  
+  <Step title="Add activity log">
+    Track all changes to projects (audit log)
+  </Step>
+</Steps>
+
+## Performance Optimization
+
+<Accordion title="Caching">
+Cache frequently accessed data with Redis:
+
+```javascript
+import { createClient } from 'redis'
+
+const redis = createClient()
+
+// Cache project list
+const cached = await redis.get(`projects:${userId}`)
+if (cached) return JSON.parse(cached)
+
+const projects = await Project.find({ userId })
+await redis.setEx(`projects:${userId}`, 300, JSON.stringify(projects))
+```
+</Accordion>
+
+<Accordion title="Database Indexes">
+Add indexes for faster queries:
+
+```javascript
+ProjectSchema.index({ userId: 1, createdAt: -1 })
+ProjectSchema.index({ name: 'text', description: 'text' })
+```
+</Accordion>
+
+## Security Best Practices
+
+<Warning>
+**Always validate input!** Never trust user input - validate and sanitize everything.
+</Warning>
+
+```javascript Input Validation
+import { z } from 'zod'
+
+const projectSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).optional(),
+})
+
+const validated = projectSchema.parse(requestData)
+```
+
+## Testing
+
+Test your API endpoints:
+
+```javascript Example Test
+import { POST } from '@/app/api/projects/route'
+
+test('creates project', async () => {
+  const request = new Request('http://localhost:3000/api/projects', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Test Project' }),
+  })
+  
+  const response = await POST(request)
+  expect(response.status).toBe(201)
+})
+```
+
+## What's Next?
+
+You've built a complete SaaS! Here are ideas to keep growing:
+
+- Add more advanced features (notifications, webhooks, API)
+- Scale to handle thousands of users
+- Add a mobile app with React Native
+- Build integrations with other tools (Slack, Zapier)
+- Create a marketplace or plugin system
+- Add team/organization support
+
+<Note>
+Congratulations! You've gone from zero to a production-ready SaaS application. Now go ship it and get your first customers!
+</Note>
+
+## Resources
+
+- [Next.js Documentation](https://nextjs.org/docs)
+- [MongoDB Documentation](https://docs.mongodb.com)
+- [Stripe Documentation](https://stripe.com/docs)
+- [NextAuth.js Documentation](https://next-auth.js.org)
+- [Vercel Deployment Docs](https://vercel.com/docs)

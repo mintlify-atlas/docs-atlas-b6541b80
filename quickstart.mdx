@@ -1,80 +1,247 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: 'Quickstart'
+description: 'Get up and running with the Next.js Noob Playground in under 5 minutes.'
 ---
 
-## Get started in three steps
+## Get Started in Minutes
 
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+Each lesson in the playground is a complete, standalone Next.js app. You can run any lesson independently and start learning right away.
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+All 7 lessons follow the same setup process. Pick any folder, run the commands below, and you're ready to build.
 </Note>
+
+## Prerequisites
+
+Before you begin, make sure you have:
+
+<Steps>
+  <Step title="Node.js 18 or higher">
+    Download and install from [nodejs.org](https://nodejs.org/)
+    
+    Verify your installation:
+    ```bash
+    node --version
+    ```
+    
+    You should see `v18.0.0` or higher.
+  </Step>
+  
+  <Step title="A code editor">
+    We recommend [VS Code](https://code.visualstudio.com/) — it's free and works great with Next.js.
+    
+    <Tip>
+    Install the "ES7+ React/Redux/React-Native snippets" extension for faster coding.
+    </Tip>
+  </Step>
+  
+  <Step title="A web browser">
+    Any modern browser works (Chrome, Firefox, Safari, Edge).
+  </Step>
+</Steps>
+
+## Getting the Code
+
+You have two options:
+
+<Tabs>
+  <Tab title="Clone with Git">
+    If you have Git installed:
+    
+    ```bash
+    git clone https://github.com/yourusername/nextjs-noob-playground.git
+    cd nextjs-noob-playground
+    ```
+  </Tab>
+  
+  <Tab title="Download ZIP">
+    1. Download the repository as a ZIP file
+    2. Extract it to your preferred location
+    3. Open the folder in your terminal
+  </Tab>
+</Tabs>
+
+## Running Your First Lesson
+
+Let's run Lesson 01 to make sure everything works:
+
+<Steps>
+  <Step title="Navigate to the lesson folder">
+    ```bash
+    cd 01-hello-saas
+    ```
+    
+    Each numbered folder contains a complete app you can run independently.
+  </Step>
+  
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
+    
+    This downloads all the packages the app needs. It might take a minute the first time.
+    
+    <Warning>
+    If you see errors about missing dependencies, make sure you're using Node.js 18 or higher.
+    </Warning>
+  </Step>
+  
+  <Step title="Start the development server">
+    ```bash
+    npm run dev
+    ```
+    
+    You should see output like:
+    ```
+    ▲ Next.js 14.x.x
+    - Local:        http://localhost:3000
+    - Ready in 1.2s
+    ```
+  </Step>
+  
+  <Step title="Open in your browser">
+    Visit [http://localhost:3000](http://localhost:3000)
+    
+    You should see your first Next.js app running!
+  </Step>
+</Steps>
+
+## Making Changes
+
+The magic of Next.js is **hot reloading** — your changes appear instantly in the browser:
+
+<Steps>
+  <Step title="Open the code in your editor">
+    Find and open `app/page.js` in the lesson folder.
+  </Step>
+  
+  <Step title="Edit the code">
+    Try changing some text in the file and save it.
+  </Step>
+  
+  <Step title="See it update instantly">
+    Switch to your browser — the changes appear automatically without refreshing!
+  </Step>
+</Steps>
+
+<Tip>
+This is how you'll learn: make a change, see what happens, understand how it works. Repeat.
+</Tip>
+
+## Moving to Other Lessons
+
+To run a different lesson, stop the current server and navigate to the new folder:
+
+```bash
+# Press Ctrl+C to stop the current server
+
+# Navigate back to the root
+cd ..
+
+# Go to the next lesson
+cd 02-pages-routing
+
+# Install dependencies and run
+npm install
+npm run dev
+```
+
+<Note>
+You need to run `npm install` the first time for each lesson. After that, just `npm run dev` is enough.
+</Note>
+
+## Lesson Overview
+
+Here's what each lesson teaches:
+
+| Lesson | Topic | Key Skills |
+|--------|-------|------------|
+| **01** | Hello SaaS | Running Next.js, hot reloading, builder mindset |
+| **02** | Pages & Routing | Multi-page apps, navigation, file-based routing |
+| **03** | Tailwind + Components | Professional styling, DaisyUI, reusable components |
+| **04** | Auth & Database | User authentication, MongoDB integration |
+| **05** | Stripe Payments | Payment processing, subscription plans |
+| **06** | Deployment | Shipping to production with Vercel |
+| **07** | Full SaaS | Complete production-ready application |
+
+## Common Issues
+
+<AccordionGroup>
+  <Accordion title="Port 3000 already in use">
+    If you see "Port 3000 is already in use", you have another app running.
+    
+    Either:
+    - Stop the other app (Ctrl+C in its terminal)
+    - Use a different port: `npm run dev -- -p 3001`
+  </Accordion>
+  
+  <Accordion title="Module not found errors">
+    Make sure you ran `npm install` in the lesson folder.
+    
+    If errors persist, try:
+    ```bash
+    rm -rf node_modules package-lock.json
+    npm install
+    ```
+  </Accordion>
+  
+  <Accordion title="Changes not appearing">
+    - Make sure you saved the file (Cmd+S or Ctrl+S)
+    - Check the terminal for error messages
+    - Try refreshing the browser manually
+    - Restart the dev server (Ctrl+C, then `npm run dev`)
+  </Accordion>
+  
+  <Accordion title="Environment variables needed">
+    Some lessons (04+) need environment variables.
+    
+    Copy the example file:
+    ```bash
+    cp .env.local.example .env.local
+    ```
+    
+    Then edit `.env.local` with your values. Each lesson's README explains what you need.
+  </Accordion>
+</AccordionGroup>
+
+## Tips for Success
+
+<CardGroup cols={2}>
+  <Card title="Read the Comments" icon="book">
+    Every file has helpful comments explaining what the code does. Read them!
+  </Card>
+  
+  <Card title="Break Things" icon="hammer">
+    Delete lines, change values, see what breaks. That's how you learn.
+  </Card>
+  
+  <Card title="Google Errors" icon="magnifying-glass">
+    Copy error messages into Google. You'll find solutions and learn debugging.
+  </Card>
+  
+  <Card title="Build Your Idea" icon="lightbulb">
+    Customize the apps with your own SaaS ideas. Make it personal.
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<Steps>
+  <Step title="Start with Lesson 01">
+    Head to [Lesson 01: Hello SaaS](/lessons/01-hello-saas) to begin your journey.
+  </Step>
+  
+  <Step title="Join the Community">
+    If you're part of [Zero to SaaS](https://zero-to-saas.collabtower.com/), join the community to share progress and get help.
+  </Step>
+  
+  <Step title="Experiment Freely">
+    Remember: each lesson is independent. You can't break anything permanently. Experiment!
+  </Step>
+</Steps>
+
+<Tip>
+**Pro tip:** Keep a terminal window and your browser side-by-side. Edit code, save, and instantly see changes. This tight feedback loop is key to learning fast.
+</Tip>
+
+Ready to build? Let's go! 🚀

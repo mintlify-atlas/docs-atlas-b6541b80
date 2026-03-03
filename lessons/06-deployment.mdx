@@ -1,0 +1,401 @@
+---
+title: "Lesson 6: Deployment"
+description: "Deploy your SaaS to production with Vercel"
+---
+
+Learn how to deploy your Next.js SaaS to production, set up custom domains, and configure production environment variables.
+
+## What You'll Learn
+
+In this lesson (Days 15-17), you'll learn:
+
+- Deploying to Vercel (free hosting)
+- Setting up production environment variables
+- Configuring custom domains
+- Setting up Stripe production webhooks
+- Adding analytics (Google Analytics, Plausible)
+- Creating legal pages (Privacy, Terms)
+- Production best practices
+
+## File Structure
+
+```
+06-deployment/
+├── app/
+│   ├── components/
+│   │   └── Analytics.js          ← Analytics component
+│   ├── privacy/
+│   │   └── page.js               ← Privacy policy
+│   ├── terms/
+│   │   └── page.js               ← Terms of service
+│   └── ... (all previous lessons)
+├── public/
+│   ├── favicon.ico               ← Your favicon
+│   ├── logo.png                  ← Your logo
+│   └── og-image.png              ← Social share image
+├── .env.local.example            ← Template for env vars
+├── .env.production.example       ← Production env template
+└── vercel.json                   ← Vercel configuration
+```
+
+## Pre-Deployment Checklist
+
+<Steps>
+  <Step title="Test locally">
+    Make sure everything works in development:
+    
+    ```bash
+    npm run dev
+    ```
+    
+    Test:
+    - All pages load
+    - Authentication works
+    - Stripe checkout works
+    - Webhooks fire correctly
+  </Step>
+  
+  <Step title="Create production build">
+    Test the production build locally:
+    
+    ```bash
+    npm run build
+    npm run start
+    ```
+    
+    Fix any build errors before deploying.
+  </Step>
+  
+  <Step title="Set up MongoDB production database">
+    In MongoDB Atlas:
+    1. Create a new cluster (or use the same one)
+    2. Create a new database user for production
+    3. Whitelist Vercel's IP (or use 0.0.0.0/0)
+    4. Copy the production connection string
+  </Step>
+  
+  <Step title="Set up Stripe production">
+    1. In Stripe Dashboard, toggle to **Production** mode
+    2. Copy your production API keys
+    3. Create production products/prices (same as test mode)
+    4. Note down the production Price IDs
+  </Step>
+</Steps>
+
+## Deploying to Vercel
+
+<Steps>
+  <Step title="Create Vercel account">
+    1. Go to [vercel.com](https://vercel.com)
+    2. Sign up with GitHub (recommended)
+  </Step>
+  
+  <Step title="Push code to GitHub">
+    ```bash
+    git init
+    git add .
+    git commit -m "Initial commit"
+    git branch -M main
+    git remote add origin https://github.com/yourusername/your-saas.git
+    git push -u origin main
+    ```
+  </Step>
+  
+  <Step title="Import project to Vercel">
+    1. Click "Add New Project" in Vercel
+    2. Import your GitHub repository
+    3. Vercel auto-detects Next.js settings
+    4. Click "Deploy"
+  </Step>
+  
+  <Step title="Add environment variables">
+    In Vercel project settings → Environment Variables, add:
+    
+    ```bash Production Environment Variables
+    MONGODB_URI=mongodb+srv://prod-user:prod-pass@cluster.mongodb.net/prod-db
+    NEXTAUTH_SECRET=your-production-secret-here
+    NEXTAUTH_URL=https://yourdomain.com
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
+    STRIPE_SECRET_KEY=sk_live_...
+    STRIPE_WEBHOOK_SECRET=whsec_...
+    ```
+    
+    <Warning>
+    **Never commit `.env.local` to Git!** Add it to `.gitignore`.
+    </Warning>
+  </Step>
+  
+  <Step title="Redeploy">
+    After adding environment variables, click "Redeploy" in Vercel
+  </Step>
+</Steps>
+
+## Setting Up Production Webhooks
+
+Stripe needs a production webhook endpoint:
+
+<Steps>
+  <Step title="Create webhook in Stripe">
+    1. Go to Stripe Dashboard (Production mode)
+    2. Developers → Webhooks
+    3. Click "Add endpoint"
+    4. Endpoint URL: `https://yourdomain.com/api/stripe/webhooks`
+  </Step>
+  
+  <Step title="Select events">
+    Listen to these events:
+    - `checkout.session.completed`
+    - `customer.subscription.updated`
+    - `customer.subscription.deleted`
+  </Step>
+  
+  <Step title="Copy webhook secret">
+    After creating the endpoint, copy the **Signing secret** (starts with `whsec_...`)
+    
+    Add it to Vercel environment variables as `STRIPE_WEBHOOK_SECRET`
+  </Step>
+  
+  <Step title="Test the webhook">
+    In Stripe Dashboard, click "Send test webhook" to verify it works
+  </Step>
+</Steps>
+
+## Custom Domain
+
+<Steps>
+  <Step title="Buy a domain">
+    Purchase a domain from:
+    - [Namecheap](https://www.namecheap.com)
+    - [GoDaddy](https://www.godaddy.com)
+    - [Google Domains](https://domains.google)
+  </Step>
+  
+  <Step title="Add domain to Vercel">
+    1. In Vercel project settings → Domains
+    2. Add your domain (e.g., `mysaas.com`)
+    3. Vercel will show DNS records to add
+  </Step>
+  
+  <Step title="Configure DNS">
+    In your domain registrar's DNS settings, add:
+    
+    ```
+    A Record: @ → 76.76.21.21
+    CNAME: www → cname.vercel-dns.com
+    ```
+    
+    DNS propagation can take up to 24 hours.
+  </Step>
+  
+  <Step title="Update environment variables">
+    Update `NEXTAUTH_URL` in Vercel to your custom domain:
+    
+    ```
+    NEXTAUTH_URL=https://mysaas.com
+    ```
+    
+    Redeploy your app.
+  </Step>
+</Steps>
+
+<Note>
+Vercel automatically provisions SSL certificates for your domain. Your site will be served over HTTPS.
+</Note>
+
+## Adding Analytics
+
+Track your users with analytics:
+
+```javascript app/components/Analytics.js
+'use client'
+
+import { useEffect } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+
+export default function Analytics() {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  
+  useEffect(() => {
+    if (window.gtag) {
+      window.gtag('config', 'G-XXXXXXXXXX', {
+        page_path: pathname + searchParams.toString(),
+      })
+    }
+  }, [pathname, searchParams])
+  
+  return null
+}
+```
+
+Add to your layout:
+
+```javascript app/layout.js
+import Analytics from './components/Analytics'
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <head>
+        <script
+          async
+          src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', 'G-XXXXXXXXXX');
+            `,
+          }}
+        />
+      </head>
+      <body>
+        <Analytics />
+        {children}
+      </body>
+    </html>
+  )
+}
+```
+
+<Tip>
+Consider [Plausible Analytics](https://plausible.io) or [Umami](https://umami.is) for privacy-friendly, lightweight analytics.
+</Tip>
+
+## Legal Pages
+
+Every SaaS needs Privacy Policy and Terms of Service:
+
+```javascript app/privacy/page.js
+export default function PrivacyPage() {
+  return (
+    <div className="container mx-auto max-w-4xl p-8">
+      <h1 className="text-4xl font-bold mb-8">Privacy Policy</h1>
+      
+      <section className="mb-6">
+        <h2 className="text-2xl font-bold mb-3">Data Collection</h2>
+        <p className="text-gray-700 leading-relaxed">
+          We collect your email and name when you sign up. We use this data to 
+          provide our service and send you important updates.
+        </p>
+      </section>
+      
+      <section className="mb-6">
+        <h2 className="text-2xl font-bold mb-3">Data Security</h2>
+        <p className="text-gray-700 leading-relaxed">
+          Your data is stored securely in MongoDB Atlas with encryption at rest. 
+          Passwords are hashed using bcrypt.
+        </p>
+      </section>
+      
+      <section className="mb-6">
+        <h2 className="text-2xl font-bold mb-3">Payments</h2>
+        <p className="text-gray-700 leading-relaxed">
+          Payment processing is handled by Stripe. We never store your credit card 
+          information on our servers.
+        </p>
+      </section>
+      
+      <p className="text-sm text-gray-500 mt-8">
+        Last updated: {new Date().toLocaleDateString()}
+      </p>
+    </div>
+  )
+}
+```
+
+<Warning>
+**This is just an example!** Consult a lawyer or use a privacy policy generator like [Termly](https://termly.io) for real legal pages.
+</Warning>
+
+## Production Best Practices
+
+<Accordion title="Environment Variables">
+- Never commit secrets to Git
+- Use different credentials for dev/prod
+- Rotate secrets regularly
+- Use strong `NEXTAUTH_SECRET` (32+ characters)
+</Accordion>
+
+<Accordion title="Error Monitoring">
+Add error monitoring with:
+- [Sentry](https://sentry.io) - Error tracking
+- [LogRocket](https://logrocket.com) - Session replay
+- Vercel Analytics - Built-in analytics
+</Accordion>
+
+<Accordion title="Performance">
+- Optimize images with Next.js `<Image>` component
+- Use `loading="lazy"` for images
+- Minimize client-side JavaScript
+- Use Server Components when possible
+</Accordion>
+
+<Accordion title="SEO">
+- Add proper `metadata` to all pages
+- Create `robots.txt` and `sitemap.xml`
+- Use semantic HTML
+- Add Open Graph images
+</Accordion>
+
+## Vercel Configuration
+
+```json vercel.json
+{
+  "buildCommand": "npm run build",
+  "devCommand": "npm run dev",
+  "installCommand": "npm install",
+  "framework": "nextjs",
+  "regions": ["iad1"]
+}
+```
+
+## Try This
+
+<Steps>
+  <Step title="Set up monitoring">
+    Add Sentry or LogRocket for error tracking
+  </Step>
+  
+  <Step title="Create staging environment">
+    Set up a staging branch with separate environment variables
+  </Step>
+  
+  <Step title="Add SEO metadata">
+    Create proper `metadata` exports for all pages with Open Graph images
+  </Step>
+  
+  <Step title="Set up automated backups">
+    Configure MongoDB Atlas automated backups
+  </Step>
+</Steps>
+
+## Common Issues
+
+<Accordion title="Build failing on Vercel?">
+Check:
+- Build logs in Vercel dashboard
+- All environment variables are set
+- `npm run build` works locally
+- No TypeScript errors (if using TypeScript)
+</Accordion>
+
+<Accordion title="Webhooks not working in production?">
+- Verify webhook endpoint URL is correct
+- Check webhook secret matches Vercel env var
+- Test webhook from Stripe Dashboard
+- Check Vercel function logs
+</Accordion>
+
+<Accordion title="Authentication not working?">
+- Verify `NEXTAUTH_URL` matches your domain
+- Check `NEXTAUTH_SECRET` is set
+- Clear browser cookies and try again
+</Accordion>
+
+## Next Steps
+
+Move to **Lesson 7: Full SaaS** to add advanced features like project management, API endpoints, and more!
