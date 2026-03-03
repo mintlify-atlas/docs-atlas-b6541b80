@@ -1,0 +1,67 @@
+{
+  "projectType": "frontend",
+  "projectName": "Next.js Noob Playground",
+  "projectDescription": "A hands-on learning playground with 7 progressive Next.js mini-apps teaching beginners how to build SaaS applications from scratch.",
+  "theme": "almond",
+  "primaryColor": "#6366f1",
+  "lightColor": "#818cf8",
+  "darkColor": "#4f46e5",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": [
+          "introduction",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Lessons",
+        "pages": [
+          "lessons/01-hello-saas",
+          "lessons/02-pages-routing",
+          "lessons/03-tailwind-components",
+          "lessons/04-auth-database",
+          "lessons/05-stripe-payments",
+          "lessons/06-deployment",
+          "lessons/07-full-saas"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/project-structure",
+          "guides/running-lessons",
+          "guides/customization"
+        ]
+      },
+      {
+        "group": "Resources",
+        "pages": [
+          "resources/learning-tips",
+          "resources/troubleshooting",
+          "resources/next-steps"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "7 progressive lessons from basics to full SaaS",
+    "Complete standalone Next.js apps in each folder",
+    "Covers routing, components, styling, authentication, payments",
+    "Learn-by-doing approach with real code examples",
+    "Part of the Zero to SaaS course",
+    "Built for absolute beginners with no coding experience",
+    "Includes authentication with NextAuth.js",
+    "Stripe payment integration examples"
+  ],
+  "publicApiSurface": [
+    "Lesson 01: Basic Next.js page structure",
+    "Lesson 02: File-based routing and navigation",
+    "Lesson 03: Tailwind CSS and DaisyUI components",
+    "Lesson 04: NextAuth authentication and MongoDB",
+    "Lesson 05: Stripe checkout and webhooks",
+    "Lesson 06: Deployment to production",
+    "Lesson 07: Complete SaaS application"
+  ]
+}
